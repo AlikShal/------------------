@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Realtime Voice Assistant</title>
+    <style>
+      :root {
+        --bg: #f4efe5;
+        --panel: rgba(255, 255, 255, 0.88);
+        --text: #1c1b19;
+        --muted: #5f5b56;
+        --accent: #0c7c59;
+        --accent-strong: #095f44;
+        --accent-soft: rgba(12, 124, 89, 0.12);
+        --danger: #a83232;
+        --border: rgba(28, 27, 25, 0.12);
+        --shadow: 0 18px 50px rgba(70, 55, 28, 0.16);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: Georgia, "Times New Roman", serif;
+        color: var(--text);
+        background:
+          radial-gradient(circle at top left, rgba(226, 186, 104, 0.28), transparent 34%),
+          radial-gradient(circle at bottom right, rgba(12, 124, 89, 0.18), transparent 30%),
+          linear-gradient(135deg, #f8f4ee 0%, #ece2cf 45%, #e1e6dd 100%);
+        padding: 24px;
+      }
+
+      .app-shell {
+        width: min(1180px, 100%);
+        margin: 0 auto;
+        display: grid;
+        grid-template-columns: minmax(260px, 300px) minmax(0, 1fr);
+        gap: 20px;
+        align-items: start;
+      }
+
+      .sidebar,
+      .card {
+        background: var(--panel);
+        backdrop-filter: blur(14px);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        box-shadow: var(--shadow);
+      }
+
+      .sidebar {
+        padding: 22px;
+        position: sticky;
+        top: 24px;
+      }
+
+      .card {
+        padding: 28px;
+      }
+
+      h1 {
+        margin: 0 0 10px;
+        font-size: clamp(2rem, 5vw, 3rem);
+        line-height: 1;
+        letter-spacing: -0.04em;
+      }
+
+      h2 {
+        margin: 4px 0 0;
+        font-size: clamp(1.3rem, 3vw, 1.8rem);
+        line-height: 1.1;
+        letter-spacing: -0.03em;
+      }
+
+      p {
+        margin: 0;
+      }
+
+      .lede {
+        color: var(--muted);
+        max-width: 60ch;
+      }
+
+      .eyebrow,
+      .label {
+        display: inline-block;
+        font-size: 0.82rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .sidebar-header,
+      .top-row,
+      .chat-summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+      }
+
+      .top-row {
+        align-items: flex-start;
+        margin-bottom: 24px;
+      }
+
+      .chat-summary {
+        margin-bottom: 24px;
+        padding: 18px;
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.7);
+        flex-wrap: wrap;
+      }
+
+      .memory-chip {
+        padding: 10px 14px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--accent-strong);
+        font-size: 0.92rem;
+        font-weight: 700;
+      }
+
+      .status-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 16px;
+        border-radius: 999px;
+        font-size: 0.95rem;
+        font-weight: 700;
+        background: rgba(28, 27, 25, 0.06);
+      }
+
+      .status-dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #86807a;
+        box-shadow: 0 0 0 0 rgba(134, 128, 122, 0.3);
+      }
+
+      .status-pill.connected .status-dot {
+        background: var(--accent);
+      }
+
+      .status-pill.listening .status-dot {
+        background: #e69500;
+        animation: pulse 1.2s infinite;
+      }
+
+      .status-pill.disconnected .status-dot,
+      .status-pill.error .status-dot {
+        background: var(--danger);
+      }
+
+      .controls {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 20px;
+      }
+
+      button {
+        border: 0;
+        border-radius: 999px;
+        padding: 14px 20px;
+        font-size: 1rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: transform 140ms ease, opacity 140ms ease, background 140ms ease;
+      }
+
+      button:hover:not(:disabled) {
+        transform: translateY(-1px);
+      }
+
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .secondary-button {
+        background: rgba(28, 27, 25, 0.08);
+        color: var(--text);
+      }
+
+      #startButton {
+        background: var(--accent);
+        color: white;
+      }
+
+      #startButton:hover:not(:disabled) {
+        background: var(--accent-strong);
+      }
+
+      #stopButton {
+        background: rgba(168, 50, 50, 0.12);
+        color: var(--danger);
+      }
+
+      .panel {
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 18px;
+        background: rgba(255, 255, 255, 0.65);
+      }
+
+      #message,
+      .empty-history {
+        min-height: 1.5em;
+        color: var(--text);
+      }
+
+      .chat-list,
+      .history-list {
+        margin: 0;
+        padding: 0;
+      }
+
+      .chat-list {
+        list-style: none;
+        display: grid;
+        gap: 8px;
+        max-height: 70vh;
+        overflow: auto;
+      }
+
+      .chat-list button {
+        width: 100%;
+        border-radius: 18px;
+        text-align: left;
+        background: rgba(255, 255, 255, 0.72);
+        border: 1px solid transparent;
+        padding: 14px 16px;
+        color: inherit;
+      }
+
+      .chat-list button.active {
+        background: rgba(12, 124, 89, 0.12);
+        border-color: rgba(12, 124, 89, 0.2);
+      }
+
+      .chat-name,
+      .chat-preview,
+      .chat-meta {
+        display: block;
+      }
+
+      .chat-name {
+        font-weight: 700;
+        margin-bottom: 6px;
+      }
+
+      .chat-preview {
+        color: var(--muted);
+        font-size: 0.92rem;
+        line-height: 1.35;
+        margin-bottom: 8px;
+      }
+
+      .chat-meta {
+        color: var(--muted);
+        font-size: 0.82rem;
+      }
+
+      .history-list {
+        display: grid;
+        gap: 12px;
+      }
+
+      .history-item {
+        border-radius: 18px;
+        padding: 14px 16px;
+        border: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.72);
+      }
+
+      .history-item.user {
+        background: rgba(12, 124, 89, 0.08);
+      }
+
+      .history-item.assistant {
+        background: rgba(255, 255, 255, 0.92);
+      }
+
+      .history-role,
+      .history-time {
+        font-size: 0.82rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+
+      .history-role {
+        color: var(--accent-strong);
+        margin-bottom: 8px;
+      }
+
+      .history-time {
+        color: var(--muted);
+        margin-top: 10px;
+      }
+
+      .history-text {
+        line-height: 1.5;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      @keyframes pulse {
+        0% {
+          box-shadow: 0 0 0 0 rgba(230, 149, 0, 0.35);
+        }
+
+        70% {
+          box-shadow: 0 0 0 10px rgba(230, 149, 0, 0);
+        }
+
+        100% {
+          box-shadow: 0 0 0 0 rgba(230, 149, 0, 0);
+        }
+      }
+
+      @media (max-width: 940px) {
+        .app-shell {
+          grid-template-columns: 1fr;
+        }
+
+        .sidebar {
+          position: static;
+        }
+      }
+
+      @media (max-width: 640px) {
+        body {
+          padding: 14px;
+        }
+
+        .sidebar,
+        .card {
+          padding: 18px;
+          border-radius: 20px;
+        }
+
+        .top-row {
+          flex-direction: column;
+        }
+
+        .status-row {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app-shell">
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <span class="eyebrow">Saved Chats</span>
+          <button id="newChatButton" class="secondary-button" type="button">New Chat</button>
+        </div>
+        <ul id="chatList" class="chat-list" aria-label="Saved chats"></ul>
+      </aside>
+
+      <section class="card">
+        <div class="top-row">
+          <div>
+            <h1>Realtime Voice Assistant</h1>
+            <p class="lede">
+              Speak naturally. Each chat is saved in your browser, and the last four exchanges
+              from the selected chat are restored into every new realtime session.
+            </p>
+          </div>
+
+          <div class="status-row">
+            <div id="statusPill" class="status-pill disconnected" aria-live="polite">
+              <span class="status-dot"></span>
+              <span id="statusText">Disconnected</span>
+            </div>
+          </div>
+        </div>
+
+        <section class="chat-summary">
+          <div>
+            <span class="label">Current Chat</span>
+            <h2 id="chatTitle">New Chat</h2>
+          </div>
+          <div class="memory-chip">Memory: last 4 exchanges</div>
+        </section>
+
+        <div class="controls">
+          <button id="startButton" type="button">Start Talking</button>
+          <button id="stopButton" type="button" disabled>Stop</button>
+        </div>
+
+        <section class="panel" aria-live="polite">
+          <span class="label">Latest Message</span>
+          <p id="message">Press "Start Talking" and allow microphone access.</p>
+        </section>
+
+        <section class="panel" style="margin-top: 16px;">
+          <span class="label">Conversation</span>
+          <p id="emptyHistory" class="empty-history">
+            This chat does not have saved messages yet.
+          </p>
+          <div id="historyList" class="history-list" aria-live="polite"></div>
+        </section>
+
+        <audio id="remoteAudio" autoplay playsinline></audio>
+      </section>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

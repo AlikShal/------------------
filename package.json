@@ -1,0 +1,18 @@
+{
+  "name": "openai-realtime-voice-assistant",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Minimal realtime voice assistant web app using the OpenAI Realtime API and WebRTC.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test:smoke": "playwright test tests/realtime-smoke.spec.js --reporter=line"
+  },
+  "dependencies": {
+    "dotenv": "^16.6.1",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.59.1"
+  }
+}
